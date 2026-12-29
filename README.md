@@ -1,23 +1,15 @@
-# Spatial Genre Explorer
+# Spatial Genre Explosion
 
-[Try it on your phone](https://nihal-nihal.github.io/spatial-genre-explorer/)
+I wanted the feeling of digging through a record shop and finding an artist I wasn’t looking for. Drag through the covers and pick an album to see where it sits on the globe.
 
-A lens over a field of original generative sleeves helps discover genres visually. No music playback.
+![Preview](poster.jpg)
 
-**Gesture** — Pan the field and tap to open a cover. Use the circular arrow to reset.
+## Try it
 
-A standalone HTML Canvas study by Nihal Ghotale. Inspired by [David Theophine’s Playground](https://www.davidtheophine.com/playground/spatial-genre-explorer). Independent browser implementation, with no embedded reference footage or third-party runtime.
+Drag to explore Indian artists. Choose a cover to pull back into a globe and reveal the album.
 
-## Run locally
+Run `python3 -m http.server 8000` in this directory and open [localhost:8000](http://localhost:8000/).
 
-Serve this folder with `python3 -m http.server 8080`, then visit http://localhost:8080.
-Use the HTTPS demo on mobile for device sensors where supported. Touch and mouse also work.
+[More experiments by Nihal Ghotale](https://nihal.digital/?view=playground)
 
-- `effect.js` contains the drawing and simulation.
-- `input.js` handles resizing, animation timing and input.
 
-All account details and prices are illustrative. No transactions or account access.
-
-## Preview
-
-[Watch the demo](./demo.mp4)

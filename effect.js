@@ -1,87 +1,141 @@
-// A compact logical screen, with responsive scaling handled by input.js.
-const white='#fafafa',muted='#99999f',paper='#19191b',green='#51bb89',red='#f06b62';
-function label(s,x,y,size=14,color=white,weight=500,align='left'){
-  c.font=weight+' '+size+'px -apple-system,system-ui,sans-serif';
-  c.textAlign=align;c.textBaseline='middle';c.fillStyle=color;c.fillText(s,x,y);
-}
-function line(x,y,X,Y,w,color){
-  c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.lineWidth=w;c.strokeStyle=color;c.stroke();
-}
-function grad(x,y,X,Y,...colors){
-  const g=c.createLinearGradient(x,y,X,Y);colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g;
-}
-function pill(x,y,w,h,title,bg=paper,fg=white){
-  box(x,y,w,h,h/2,bg);text(title,x+w/2,y+h/2,14,fg);
-}
-function header(title){
-  text(title,190,54,16,white);line(18,85,362,85,1,'#222');
-}
-function noise(w,h,opacity){
-  const el=document.createElement('canvas');el.width=w;el.height=h;
-  const ctx=el.getContext('2d'),pixels=ctx.createImageData(w,h);
-  for(let i=0;i<pixels.data.length;i+=4){
-    const n=Math.random()*255;
-    pixels.data.set([n,n,n,opacity],i);
-  }
-  ctx.putImageData(pixels,0,0);return el;
-}
-function stage(draw,input){
-  let sx,sy,at;
-  run(380,760,draw,(type,x,y)=>{
-    if(type==='start'){sx=x;sy=y;at=performance.now()}
-    input(type,x,y,x-sx,y-sy,(performance.now()-at)/1000);
-  });
-}
-// Small generative sleeve designs. No streaming artwork or audio dependencies.
-const genres=['Garage Rock','Ambient','Neo Soul','Jazz','Deep House','Folk','Alt Pop','Electronic','Shoegaze','Disco','Indie','Afrobeat'];
-const artists=['Mirage','Low Tide','Moon Room','After Dark','Vista','June','Aria','Signal','Drift','Halo','Days','Lagos'];
-const covers=Array.from({length:48},(_,i)=>{
-  const el=document.createElement('canvas');el.width=el.height=160;
-  const g=el.getContext('2d'),h=(i*137)%360;
-  const gradient=g.createLinearGradient(0,0,160,130);
-  gradient.addColorStop(0,'hsl('+h+' 55% 58%)');gradient.addColorStop(1,'hsl('+(h+60)+' 62% 15%)');
-  g.fillStyle=gradient;g.fillRect(0,0,160,160);g.translate(80,80);g.rotate(i*.34);
-  for(let j=0;j<10;j++){
-    g.fillStyle=j%2?'#121214bb':'#ffeacf88';
-    g.beginPath();
-    if(i%3===0)g.arc(0,0,80-j*7,0,TAU);
-    else if(i%3===1)g.rect(-140,j*14-70,280,8);
-    else{g.rotate(.32);g.ellipse(0,-44,21,40,0,0,TAU)}
-    g.fill();
-  }
-  g.resetTransform();g.font='bold 17px system-ui';g.fillStyle='white';g.fillText(artists[i%12],10,147);
-  return el;
+const phone = document.querySelector("main");
+const albums = await fetch("./albums.json").then((r) => r.json());
+const items = [...albums, ...albums, ...albums, ...albums];
+phone.innerHTML +=
+  '<div class="sphere"></div><button class="expand" aria-label="Toggle globe">Globe</button><article><button aria-label="Back to globe">⌄</button><img/><h2></h2><p></p><a target="_blank" rel="noopener noreferrer">View album ↗</a></article>';
+const panel = phone.querySelector("article"),
+  sphere = phone.querySelector(".sphere");
+let yaw = 0,
+  pitch = 0,
+  zoom = 1,
+  goal = 1,
+  grab = null,
+  dx = 0.001,
+  dy = 0,
+  moved = false,
+  burst = 0,
+  selected = null;
+const stars = items.map((album, i) => {
+  const y = 1 - (2 * (i + 0.5)) / items.length,
+    r = Math.sqrt(1 - y * y),
+    a = i * 2.399963;
+  const el = document.createElement("button");
+  el.setAttribute("aria-label", album.artist + " · " + album.title);
+  el.style.background =
+    "linear-gradient(130deg,hsl(" +
+    i * 73 +
+    " 43% 46%),hsl(" +
+    i * 82 +
+    " 48% 13%))";
+  const image = new Image();
+  image.alt = "";
+  image.referrerPolicy = "no-referrer";
+  image.onerror = () => image.remove();
+  image.src = album.image;
+  el.textContent = album.artist.slice(0, 1);
+  el.append(image);
+  sphere.append(el);
+  el.onclick = () => {
+    if (moved) return;
+    if (goal > 0.5) {
+      selected = album;
+      goal = 0.38;
+      burst = performance.now();
+      return;
+    }
+    open(album);
+  };
+  return { el, x: r * Math.cos(a), y, z: r * Math.sin(a) };
 });
-function sleeve(i,x,y,size,circle=false){
-  c.save();box(x-size/2,y-size/2,size,size,circle?size/2:6,'#111');c.clip();
-  c.drawImage(covers[wrap(i,48)],x-size/2,y-size/2,size,size);c.restore();
+function open(album) {
+  panel.querySelector("img").src = album.image;
+  panel.querySelector("h2").textContent = album.title;
+  panel.querySelector("p").textContent = album.artist;
+  panel.querySelector("a").href = album.url;
+  panel.classList.add("shown");
 }
-let ox=0,oy=0,ax=0,ay=0,z=0,target=0,selected=0;
-stage((dt,t)=>{
-  ox=mix(ox,ax,1-exp(-16*dt));oy=mix(oy,ay,1-exp(-16*dt));z=mix(z,target,1-exp(-7*dt));
-  let closest=Infinity;
-  for(let j=-6;j<=6;j++)for(let i=-4;i<=4;i++){
-    const a=i-floor(ax/83),b=j-floor(ay/74);
-    const x=a*83+ox+(b%2?41:0),y=b*74+oy;
-    const d=hypot(x,y),r=exp(-d*d/30500);
-    const index=wrap(a+b*9,48);
-    if(d<closest){closest=d;selected=index}
-    const s=clamp(1.5-d/360,.3,1);
-    const k=.7+.88*r;
-    c.globalAlpha=clamp(1.2-d/390,.25,1);
-    sleeve(index,190+x*k,360+y*k,65*s*(.52+1.24*r),true);
+panel.querySelector("button").onclick = () => {
+  panel.classList.remove("shown");
+  goal = 1;
+};
+phone.querySelector(".expand").onclick = () => (goal = goal > 0.5 ? 0.38 : 1);
+sphere.onpointerdown = (e) => {
+  grab = { x: e.clientX, y: e.clientY };
+  moved = false;
+  e.target.setPointerCapture(e.pointerId);
+  dx = dy = 0;
+};
+sphere.onpointermove = (e) => {
+  if (!grab) return;
+  const u = e.clientX - grab.x,
+    v = e.clientY - grab.y;
+  if (Math.hypot(u, v) > 2) moved = true;
+  dx = u * 0.005;
+  dy = v * 0.005;
+  yaw += dx;
+  pitch += dy;
+  grab = { x: e.clientX, y: e.clientY };
+};
+sphere.onpointerup = sphere.onpointercancel = () => (grab = null);
+sphere.onwheel = (e) => {
+  e.preventDefault();
+  goal = Math.max(0.38, Math.min(1, goal - e.deltaY * 0.002));
+};
+let prev = 0;
+function draw(now) {
+  requestAnimationFrame(draw);
+  const dt = Math.min(2, (now - prev) / 16.67);
+  prev = now;
+  if (panel.classList.contains("shown")) return;
+  if (!grab) {
+    yaw += dx * dt;
+    pitch += dy * dt;
+    dx += (0.0017 - dx) * 0.052 * dt;
+    dy *= Math.pow(0.95, dt);
   }
-  c.globalAlpha=1;
-  pill(72,676,236,58,genres[selected%12]+'   ›');
-  if(z>.01){
-    c.globalAlpha=z;box(0,0,380,760,0,grad(0,0,0,760,'#273744','#0b0d10'));
-    sleeve(selected,190,316,116+z*208);
-    label(genres[selected%12],30,522,25);label(artists[selected%12],30,557,18,muted);
-    text('‹   Back to genres',190,666,16,white);
+  zoom += (goal - zoom) * 0.08 * dt;
+  const cy = Math.cos(yaw),
+    sy = Math.sin(yaw),
+    cp = Math.cos(pitch),
+    sp = Math.sin(pitch);
+  let closest = -1,
+    current;
+  for (const { x, y, z, el } of stars) {
+    const X = x * cy + z * sy,
+      Z = z * cy - x * sy,
+      Y = y * cp + Z * sp,
+      D = Z * cp - y * sp;
+    if (D > closest) {
+      closest = D;
+      current = el;
+    }
+    const perspective = 1 / (1.32 - D * 0.32),
+      radius = zoom * 166 * perspective;
+    const size =
+      (0.31 + (1.36 * Math.max(0, D) ** 12 * (zoom - 0.38)) / 0.62) *
+      perspective;
+    el.style.transform =
+      "translate(" +
+      X * radius +
+      "cqw," +
+      Y * radius +
+      "cqw) scale(" +
+      size +
+      ")";
+    el.style.borderRadius = zoom < 0.52 ? "16%" : "50%";
+    el.style.zIndex = String(Math.round(100 + D * 99));
+    el.style.opacity = String(0.18 + 0.82 * Math.max(0, D));
+    el.tabIndex = D > 0.94 ? 0 : -1;
   }
-},(type,x,y,dx,dy)=>{
-  if(type==='start'){ax=ox;ay=oy}
-  if(type==='move'&&!target){ax+=x-(pointer.prevX??x-dx);ay+=y-(pointer.prevY??y-dy)}
-  pointer.prevX=x;pointer.prevY=y;
-  if(type==='end'&&hypot(dx,dy)<10)target=1-target;
-});
+  const label = phone.querySelector(".expand");
+  const name =
+    zoom < 0.55
+      ? "Explore"
+      : current.getAttribute("aria-label").split(" · ")[0].split(",")[0];
+  if (label.textContent !== name) label.textContent = name;
+  if (selected && now - burst > 1150) {
+    if (!moved && !grab && goal < 0.5) open(selected);
+    selected = null;
+  }
+}
+requestAnimationFrame(draw);
